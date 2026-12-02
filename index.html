@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoalLock &amp; Impulse Shield — ระบบออมเงินล็อกเป้าหมายและเกราะกันมือลั่น</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+    .vault-gradient {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #064e3b 100%);
+    }
+    .emerald-glow {
+      box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.25);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-800 text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-white">GoalLock <span class="text-emerald-400">&amp; Impulse Shield</span></span>
+          <p class="text-[11px] text-slate-400 hidden sm:block">ระบบล็อกเป้าหมายและเกราะกันมือลั่นสำหรับคนเก็บเงินไม่อยู่</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button type="button" onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span class="hidden sm:inline">ส่งออก CSV</span>
+        </button>
+        <button type="button" onclick="resetAllData()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 transition cursor-pointer" title="ล้างข้อมูลทั้งหมดเป็น 0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          <span class="hidden sm:inline">ล้างข้อมูลเป็น 0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Top Overview Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6">
+      <!-- Spendable Wallet Card -->
+      <div class="md:col-span-5 glass-card rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">กระเป๋าเงินใช้จ่ายได้จริง (Spendable)</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-700">พร้อมใช้</span>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <h2 id="spendableBalanceDisplay" class="text-3xl sm:text-4xl font-bold text-slate-900">฿0</h2>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">ยอดเงินคงเหลือหลังหักออมเข้าตู้นิรภัยเรียบร้อยแล้ว</p>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="text-slate-600 font-medium">งบช้อปปิ้งตามใจปากวันนี้</span>
+            <span class="font-semibold text-slate-800"><span id="dailySpentDisplay">฿0</span> / <span id="dailyBudgetDisplay">฿150</span></span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="dailyBudgetBar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <button type="button" onclick="openBudgetModal()" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              ปรับงบรายวัน &amp; % หักออม
+            </button>
+            <span id="autoSkimBadge" class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-medium">หักออมอัตโนมัติ 15%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Locked Goal Vault Card -->
+      <div class="md:col-span-7 vault-gradient text-white rounded-2xl p-5 sm:p-6 shadow-lg emerald-glow flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute -right-10 -top-10 w-44 h-44 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
+        <div>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                ตู้นิรภัยล็อกเป้าหมาย (Invisible Vault)
+              </span>
+            </div>
+            <button type="button" onclick="toggleHideVault()" id="toggleVaultBtn" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1 rounded-lg flex items-center gap-1.5 transition cursor-pointer">
+              <span id="eyeIcon">👁️</span>
+              <span id="toggleVaultText">ซ่อนยอดเงิน</span>
+            </button>
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-baseline justify-between gap-4">
+            <div>
+              <p class="text-xs text-slate-300">ยอดออมสะสมรวมทุกเป้าหมาย</p>
+              <h2 id="totalVaultBalanceDisplay" class="text-3xl sm:text-4xl font-bold text-emerald-400 mt-0.5 tracking-tight">฿0</h2>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+              <p class="text-[11px] text-slate-300">รอดจากการมือลั่นสะสม</p>
+              <p class="text-lg font-bold text-amber-300"><span id="savedFromImpulseDisplay">฿0</span> <span class="text-xs font-normal text-slate-300">(เร็วขึ้น <span id="totalDaysSavedDisplay">0</span> วัน)</span></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-slate-300">
+            เป้าหมายหลัก: <strong id="activeGoalTitleBanner" class="text-white">ยังไม่ได้ตั้งเป้าหมาย</strong>
+          </div>
+          <button type="button" onclick="openNewGoalModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition shadow cursor-pointer">
+            + เพิ่มเป้าหมายใหม่
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Action Bar: Record Income & Expense -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      <!-- Income Form -->
+      <div class="glass-card rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">+</div>
+          <div>
+            <h3 class="font-semibold text-slate-900 text-sm sm:text-base">บันทึกรายรับ (หักออมเข้าเป้าหมายอัตโนมัติ)</h3>
+            <p class="text-xs text-slate-500">ระบบจะดักหัก <span class="font-semibold text-emerald-600" id="incomeSkimPercentText">15%</span> เข้าตู้นิรภัยเป้าหมายหลักทันที</p>
+          </div>
+        </div>
+        <form onsubmit="handleAddIncome(event)" class="flex flex-col sm:flex-row gap-2.5">
+          <input type="text" id="incomeSource" placeholder="ที่มา เช่น เงินเดือน, ค่าขนม" required class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <input type="number" id="incomeAmount" placeholder="จำนวนเงิน (บาท)" min="1" required class="w-full sm:w-40 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition whitespace-nowrap cursor-pointer">
+            รับเงินเข้า
+          </button>
+        </form>
+      </div>
+
+      <!-- Expense / Impulse Shield Form -->
+      <div class="glass-card rounded-2xl p-5 shadow-sm border-l-4 border-l-amber-400">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">🛡️</div>
+          <div>
+            <h3 class="font-semibold text-slate-900 text-sm sm:text-base">สแกนจ่าย / บันทึกรายจ่าย (24-Hr Impulse Shield)</h3>
+            <p class="text-xs text-slate-500">หากเป็น "ของฟุ่มเฟือย" และเกินงบรายวัน จะถูกส่งไปพักใจ 24 ชม.</p>
+          </div>
+        </div>
+        <form onsubmit="handleAddExpense(event)" class="space-y-2.5">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="expenseName" placeholder="ชื่อรายการ เช่น ชานมไข่มุก, เสื้อลดราคา" required class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <input type="number" id="expenseAmount" placeholder="ราคา (บาท)" min="1" required class="w-full sm:w-32 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <select id="expenseCategory" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="impulse">🛍️ ช้อปปิ้ง / ตามใจปาก</option>
+              <option value="essential">🍚 ค่าอาหาร / เดินทางจำเป็น</option>
+            </select>
+          </div>
+          <div class="flex justify-end pt-1">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm transition cursor-pointer">
+              บันทึกรายจ่าย
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Middle Grid: 24-Hr Cooling-Off Cart & Goal Vaults -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- 24-Hour Cooling-Off Cart (5 cols) -->
+      <div class="lg:col-span-5 glass-card rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">⏳</span>
+            <div>
+              <h3 class="font-bold text-slate-900">ตะกร้าพักใจ 24 ชั่วโมง</h3>
+              <p class="text-xs text-slate-500">รายการที่เกินงบรายวัน รอคุณทบทวนสติ</p>
+            </div>
+          </div>
+          <span id="coolingCartCount" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">0 รายการ</span>
+        </div>
+
+        <div id="coolingCartList" class="space-y-3 flex-1"></div>
+      </div>
+
+      <!-- Goal Vaults List (7 cols) -->
+      <div class="lg:col-span-7 glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🎯</span>
+            <div>
+              <h3 class="font-bold text-slate-900">ตู้นิรภัยเป้าหมายของคุณ (Goal Vaults)</h3>
+              <p class="text-xs text-slate-500">ล็อกเงินไว้จนกว่าจะครบ 100% เพื่อซื้อของที่ต้องการจริงๆ</p>
+            </div>
+          </div>
+          <button type="button" onclick="openNewGoalModal()" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 cursor-pointer">+ สร้างเป้าหมาย</button>
+        </div>
+
+        <div id="goalsList" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: Analytics Chart & Activity Log -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Chart (5 cols) -->
+      <div class="lg:col-span-5 glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
+        <h3 class="font-bold text-slate-900 mb-1">สัดส่วนสุขภาพการเงินของคุณ</h3>
+        <p class="text-xs text-slate-500 mb-4">เปรียบเทียบเงินใช้จ่าย vs เงินออมในตู้นิรภัย vs เงินที่รอดจากมือลั่น</p>
+        <div class="relative h-56 w-full flex items-center justify-center">
+          <canvas id="financeChart"></canvas>
+          <div id="emptyChartPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <span class="text-2xl mb-1">📊</span>
+            <p class="text-xs text-slate-400">ยังไม่มีข้อมูลตัวเลข เริ่มบันทึกรายรับเพื่อดูกราฟ</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity History (7 cols) -->
+      <div class="lg:col-span-7 glass-card rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="font-bold text-slate-900">ประวัติธุรกรรมและสถิติการเอาชนะใจตัวเอง</h3>
+            <p class="text-xs text-slate-500">บันทึกอัตโนมัติในเบราว์เซอร์ของคุณ (กดปุ่ม ✕ ด้านขวาเพื่อลบรายการได้)</p>
+          </div>
+        </div>
+        <div id="activityLogList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+    GoalLock &amp; Impulse Shield — ออกแบบเพื่อเปลี่ยนนิสัยการช้อปตามอารมณ์ให้กลายเป็นความสำเร็จตามเป้าหมาย
+  </footer>
+
+  <!-- Modal: Add / Edit Goal -->
+  <div id="goalModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900 mb-1">สร้างเป้าหมายการออมใหม่</h3>
+      <p class="text-xs text-slate-500 mb-4">ตั้งเป้าหมายของชิ้นใหญ่ที่อยากได้ เงินจะถูกล็อกจนกว่าจะครบยอด</p>
+      <form onsubmit="saveNewGoal(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อสิ่งของ / เป้าหมาย</label>
+          <input type="text" id="newGoalName" placeholder="เช่น โน้ตบุ๊ก, ทริปเที่ยว, กองทุนฉุกเฉิน" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">ราคาเป้าหมาย (บาท)</label>
+            <input type="number" id="newGoalTarget" placeholder="10000" min="1" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">เงินออมตั้งต้น (บาท)</label>
+            <input type="number" id="newGoalInitial" placeholder="0" min="0" value="0" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ไอคอนเป้าหมาย</label>
+          <select id="newGoalIcon" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="💻">💻 โน้ตบุ๊ก / แกดเจ็ต</option>
+            <option value="✈️">✈️ ท่องเที่ยว / พักผ่อน</option>
+            <option value="📱">📱 สมาร์ทโฟน</option>
+            <option value="🏍️">🏍️ ยานพาหนะ</option>
+            <option value="🏥">🏥 เงินสำรองฉุกเฉิน</option>
+            <option value="🎁">🎁 ของขวัญ / อื่นๆ</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeModal('goalModal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100 cursor-pointer">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium cursor-pointer">สร้างตู้นิรภัย</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Settings (Daily Budget & Auto Skim) -->
+  <div id="budgetModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900 mb-1">ตั้งค่าวินัยการเงินอัตโนมัติ</h3>
+      <p class="text-xs text-slate-500 mb-4">ปรับเพดานงบตามใจปากและสัดส่วนการหักออมเมื่อมีรายได้เข้า</p>
+      <form onsubmit="saveSettings(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">งบช้อปปิ้งตามใจปากสูงสุดต่อวัน (บาท)</label>
+          <input type="number" id="settingDailyBudget" min="0" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+          <p class="text-[11px] text-slate-400 mt-1">หากซื้อของฟุ่มเฟือยเกินยอดนี้ ระบบจะส่งเข้าตะกร้าพักใจ 24 ชม. ทันที</p>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">เปอร์เซ็นต์หักออมอัตโนมัติเมื่อมีรายรับ (%)</label>
+          <input type="number" id="settingSkimPercent" min="0" max="100" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('budgetModal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100 cursor-pointer">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm bg-slate-900 hover:bg-slate-800 text-white font-medium cursor-pointer">บันทึกการตั้งค่า</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Early Withdrawal Reality Check -->
+  <div id="withdrawModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-200">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mb-3">⚠️</div>
+      <h3 class="text-lg font-bold text-slate-900">เดี๋ยวก่อน! คุณกำลังจะปลดล็อกตู้นิรภัยก่อนกำหนด</h3>
+      <p id="withdrawWarningText" class="text-sm text-slate-600 mt-2 leading-relaxed"></p>
+      <div class="bg-rose-50 border border-rose-100 rounded-xl p-3 mt-3 text-xs text-rose-800">
+        💡 <strong>คำแนะนำ:</strong> หากไม่ใช่เหตุฉุกเฉินด้านสุขภาพหรือเรื่องจำเป็นเร่งด่วน การปล่อยเงินก้อนนี้ไว้ในตู้จะช่วยให้คุณซื้อของที่ตั้งใจไว้ได้สำเร็จเร็วกว่าเดิม
+      </div>
+      <div class="flex flex-col sm:flex-row justify-end gap-2 mt-5">
+        <button type="button" onclick="closeModal('withdrawModal')" class="px-4 py-2.5 rounded-xl text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">
+          เปลี่ยนใจ เก็บออมต่อดีกว่า
+        </button>
+        <button type="button" id="confirmWithdrawBtn" class="px-4 py-2.5 rounded-xl text-sm bg-rose-100 hover:bg-rose-200 text-rose-700 font-medium cursor-pointer">
+          ยืนยันถอนเงินเข้ากระเป๋าใช้จ่าย
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'goallock_impulse_shield_zero_v1';
+    let memoryFallbackStorage = null;
+
+    const cleanZeroState = {
+      spendableBalance: 0,
+      dailyBudget: 150,
+      dailySpent: 0,
+      skimPercent: 15,
+      hideVault: false,
+      savedFromImpulse: 0,
+      totalDaysSaved: 0,
+      activeGoalId: null,
+      goals: [],
+      coolingOffCart: [],
+      activityLog: []
+    };
+
+    function loadState() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        if (memoryFallbackStorage) return JSON.parse(memoryFallbackStorage);
+      }
+      return JSON.parse(JSON.stringify(cleanZeroState));
+    }
+
+    function saveState() {
+      const serialized = JSON.stringify(state);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, serialized);
+      } catch (e) {
+        memoryFallbackStorage = serialized;
+      }
+    }
+
+    let state = loadState();
+    let financeChart = null;
+
+    function resetAllData() {
+      state = JSON.parse(JSON.stringify(cleanZeroState));
+      saveState();
+      renderAll();
+      showToast('ล้างข้อมูลทั้งหมดเริ่มต้นที่ 0 เรียบร้อยแล้ว', 'info');
+    }
+
+    function formatBaht(num) {
+      return '฿' + Math.round(num).toLocaleString('th-TH');
+    }
+
+    function getNowStr() {
+      const d = new Date();
+      return 'วันนี้ ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-500',
+        warning: 'bg-amber-900 text-white border-amber-400',
+        info: 'bg-slate-900 text-white border-slate-600'
+      };
+      toast.className = 'pointer-events-auto border-l-4 ' + (colors[type] || colors.info) + ' px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium transition-all duration-300';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(10px)';
+        setTimeout(function() { toast.remove(); }, 300);
+      }, 3800);
+    }
+
+    function toggleHideVault() {
+      state.hideVault = !state.hideVault;
+      saveState();
+      renderAll();
+    }
+
+    function handleAddIncome(e) {
+      e.preventDefault();
+      const source = document.getElementById('incomeSource').value.trim();
+      const amount = parseFloat(document.getElementById('incomeAmount').value);
+      if (!source || isNaN(amount) || amount <= 0) return;
+
+      const activeGoal = state.goals.find(function(g) { return g.id === state.activeGoalId; }) || state.goals[0];
+      const skimAmount = activeGoal ? Math.round(amount * (state.skimPercent / 100)) : 0;
+      const spendableAdd = amount - skimAmount;
+
+      state.spendableBalance += spendableAdd;
+      if (activeGoal) {
+        activeGoal.savedAmount += skimAmount;
+        const daysBoost = Math.max(1, Math.round(skimAmount / (activeGoal.dailySavingRate || 200)));
+        state.activityLog.unshift({
+          id: 'act-' + Date.now(),
+          time: getNowStr(),
+          text: 'รับเงิน "' + source + '" ' + formatBaht(amount) + ' → หักออม ' + state.skimPercent + '% เข้า "' + activeGoal.name + '"',
+          badge: '+' + formatBaht(skimAmount) + ' (เร็วขึ้น ' + daysBoost + ' วัน)',
+          type: 'save'
+        });
+        showToast('รับเงินเข้าและหักออมอัตโนมัติ ' + formatBaht(skimAmount) + ' แล้ว!', 'success');
+      } else {
+        state.activityLog.unshift({
+          id: 'act-' + Date.now(),
+          time: getNowStr(),
+          text: 'รับเงิน "' + source + '" เข้ากระเป๋าใช้จ่าย (ยังไม่ได้ตั้งเป้าหมายออม)',
+          badge: '+' + formatBaht(amount),
+          type: 'save'
+        });
+        showToast('บันทึกรายรับ ' + formatBaht(amount) + ' เรียบร้อย', 'success');
+      }
+
+      document.getElementById('incomeSource').value = '';
+      document.getElementById('incomeAmount').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function handleAddExpense(e) {
+      e.preventDefault();
+      const name = document.getElementById('expenseName').value.trim();
+      const price = parseFloat(document.getElementById('expenseAmount').value);
+      const category = document.getElementById('expenseCategory').value;
+      if (!name || isNaN(price) || price <= 0) return;
+
+      if (category === 'impulse' && (state.dailySpent + price > state.dailyBudget)) {
+        state.coolingOffCart.unshift({
+          id: 'cool-' + Date.now(),
+          name: name,
+          price: price,
+          expiresAt: Date.now() + 24 * 3600 * 1000
+        });
+        state.activityLog.unshift({
+          id: 'act-' + Date.now(),
+          time: getNowStr(),
+          text: 'เกราะกันมือลั่นดักจับ "' + name + '" (' + formatBaht(price) + ') เพราะเกินงบรายวัน',
+          badge: 'พักใจ 24 ชม.',
+          type: 'warn'
+        });
+        showToast('🛡️ เกินงบรายวัน! ส่ง "' + name + '" ไปพักใจ 24 ชั่วโมงแล้ว', 'warning');
+      } else {
+        if (price > state.spendableBalance) {
+          showToast('ยอดเงินในกระเป๋าใช้จ่ายไม่เพียงพอ! (กรุณาบันทึกรายรับก่อน)', 'warning');
+          return;
+        }
+        state.spendableBalance -= price;
+        if (category === 'impulse') {
+          state.dailySpent += price;
+        }
+        state.activityLog.unshift({
+          id: 'act-' + Date.now(),
+          time: getNowStr(),
+          text: 'จ่ายค่า "' + name + '" (' + (category === 'impulse' ? 'ตามใจปากในงบ' : 'รายจ่ายจำเป็น') + ')',
+          badge: '-' + formatBaht(price),
+          type: 'spend'
+        });
+        showToast('บันทึกรายจ่าย "' + name + '" เรียบร้อย', 'info');
+      }
+
+      document.getElementById('expenseName').value = '';
+      document.getElementById('expenseAmount').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function resistImpulse(coolId) {
+      const idx = state.coolingOffCart.findIndex(function(item) { return item.id === coolId; });
+      if (idx === -1) return;
+      const item = state.coolingOffCart[idx];
+      state.coolingOffCart.splice(idx, 1);
+
+      const activeGoal = state.goals.find(function(g) { return g.id === state.activeGoalId; }) || state.goals[0];
+      if (activeGoal) {
+        activeGoal.savedAmount += item.price;
+      }
+
+      const daysEarned = activeGoal ? Math.max(1, Math.round(item.price / (activeGoal.dailySavingRate || 200))) : 1;
+      state.savedFromImpulse += item.price;
+      state.totalDaysSaved += daysEarned;
+
+      state.activityLog.unshift({
+        id: 'act-' + Date.now(),
+        time: getNowStr(),
+        text: 'เปลี่ยนใจไม่ซื้อ "' + item.name + '"' + (activeGoal ? ' โอนเข้าเป้าหมาย "' + activeGoal.name + '"' : ''),
+        badge: '+' + formatBaht(item.price) + ' (เร็วขึ้น ' + daysEarned + ' วัน)',
+        type: 'shield'
+      });
+
+      saveState();
+      renderAll();
+      showToast('🎉 สุดยอด! ประหยัดได้ ' + formatBaht(item.price) + ' เป้าหมายเร็วขึ้น ' + daysEarned + ' วัน!', 'success');
+    }
+
+    function proceedBuyImpulse(coolId) {
+      const idx = state.coolingOffCart.findIndex(function(item) { return item.id === coolId; });
+      if (idx === -1) return;
+      const item = state.coolingOffCart[idx];
+
+      if (item.price > state.spendableBalance) {
+        showToast('ยอดเงินในกระเป๋าใช้จ่ายไม่พอสำหรับรายการนี้', 'warning');
+        return;
+      }
+
+      state.coolingOffCart.splice(idx, 1);
+      state.spendableBalance -= item.price;
+      state.dailySpent += item.price;
+
+      state.activityLog.unshift({
+        id: 'act-' + Date.now(),
+        time: getNowStr(),
+        text: 'ยืนยันซื้อ "' + item.name + '" หลังทบทวนแล้ว',
+        badge: '-' + formatBaht(item.price),
+        type: 'spend'
+      });
+
+      saveState();
+      renderAll();
+      showToast('ชำระเงิน "' + item.name + '" เรียบร้อย', 'info');
+    }
+
+    function removeCoolingItem(coolId) {
+      state.coolingOffCart = state.coolingOffCart.filter(function(item) { return item.id !== coolId; });
+      saveState();
+      renderAll();
+      showToast('ลบรายการออกจากตะกร้าพักใจแล้ว', 'info');
+    }
+
+    function setActiveGoal(goalId) {
+      state.activeGoalId = goalId;
+      saveState();
+      renderAll();
+      showToast('ตั้งเป็นเป้าหมายรับเงินหักออมอัตโนมัติแล้ว', 'success');
+    }
+
+    function deleteGoal(goalId) {
+      const goal = state.goals.find(function(g) { return g.id === goalId; });
+      if (!goal) return;
+      if (goal.savedAmount > 0) {
+        state.spendableBalance += goal.savedAmount;
+      }
+      state.goals = state.goals.filter(function(g) { return g.id !== goalId; });
+      if (state.activeGoalId === goalId) {
+        state.activeGoalId = state.goals.length > 0 ? state.goals[0].id : null;
+      }
+      saveState();
+      renderAll();
+      showToast('ลบเป้าหมาย "' + goal.name + '" เรียบร้อยแล้ว', 'info');
+    }
+
+    function deleteActivityLog(actId) {
+      state.activityLog = state.activityLog.filter(function(item) { return item.id !== actId; });
+      saveState();
+      renderAll();
+    }
+
+    function openNewGoalModal() {
+      document.getElementById('goalModal').classList.remove('hidden');
+    }
+
+    function saveNewGoal(e) {
+      e.preventDefault();
+      const name = document.getElementById('newGoalName').value.trim();
+      const targetAmount = parseFloat(document.getElementById('newGoalTarget').value);
+      const initialAmount = parseFloat(document.getElementById('newGoalInitial').value) || 0;
+      const icon = document.getElementById('newGoalIcon').value;
+
+      if (!name || isNaN(targetAmount) || targetAmount <= 0) return;
+
+      const newGoal = {
+        id: 'goal-' + Date.now(),
+        name: name,
+        icon: icon,
+        targetAmount: targetAmount,
+        savedAmount: initialAmount,
+        dailySavingRate: Math.max(100, Math.round(targetAmount / 100))
+      };
+
+      state.goals.push(newGoal);
+      state.activeGoalId = newGoal.id;
+
+      state.activityLog.unshift({
+        id: 'act-' + Date.now(),
+        time: getNowStr(),
+        text: 'สร้างตู้นิรภัยเป้าหมายใหม่ "' + name + '" (เป้า ' + formatBaht(targetAmount) + ')',
+        badge: 'เป้าหมายใหม่',
+        type: 'save'
+      });
+
+      document.getElementById('newGoalName').value = '';
+      document.getElementById('newGoalTarget').value = '';
+      document.getElementById('newGoalInitial').value = '0';
+      closeModal('goalModal');
+      saveState();
+      renderAll();
+      showToast('สร้างเป้าหมาย "' + name + '" เรียบร้อย!', 'success');
+    }
+
+    function triggerWithdrawCheck(goalId) {
+      const goal = state.goals.find(function(g) { return g.id === goalId; });
+      if (!goal || goal.savedAmount <= 0) {
+        showToast('ยังไม่มีเงินออมในตู้นี้', 'info');
+        return;
+      }
+
+      const isComplete = goal.savedAmount >= goal.targetAmount;
+      if (isComplete) {
+        state.spendableBalance += goal.savedAmount;
+        const unlocked = goal.savedAmount;
+        goal.savedAmount = 0;
+        state.activityLog.unshift({
+          id: 'act-' + Date.now(),
+          time: getNowStr(),
+          text: '🎉 ปลดล็อกเป้าหมายสำเร็จ! ถอนเงินซื้อ "' + goal.name + '"',
+          badge: formatBaht(unlocked),
+          type: 'save'
+        });
+        saveState();
+        renderAll();
+        showToast('ยินดีด้วย! คุณเก็บเงินซื้อ "' + goal.name + '" สำเร็จแล้ว!', 'success');
+        return;
+      }
+
+      const percent = Math.round((goal.savedAmount / goal.targetAmount) * 100);
+      const remaining = goal.targetAmount - goal.savedAmount;
+      document.getElementById('withdrawWarningText').innerHTML =
+        'คุณเก็บเงินสำหรับ <strong>"' + goal.name + '"</strong> ได้แล้ว <strong>' + percent + '%</strong> (' + formatBaht(goal.savedAmount) + ') ' +
+        'ขาดอีกเพียง <strong>' + formatBaht(remaining) + '</strong> ก็จะสำเร็จแล้ว! หากถอนออกตอนนี้ เป้าหมายของคุณจะเริ่มต้นนับหนึ่งใหม่ทันที';
+
+      const btn = document.getElementById('confirmWithdrawBtn');
+      btn.onclick = function() {
+        state.spendableBalance += goal.savedAmount;
+        const brokenAmt = goal.savedAmount;
+        goal.savedAmount = 0;
+        state.activityLog.unshift({
+          id: 'act-' + Date.now(),
+          time: getNowStr(),
+          text: '⚠️ ปลดล็อกตู้นิรภัย "' + goal.name + '" ก่อนกำหนด',
+          badge: 'ถอน ' + formatBaht(brokenAmt),
+          type: 'warn'
+        });
+        closeModal('withdrawModal');
+        saveState();
+        renderAll();
+        showToast('โอนเงิน ' + formatBaht(brokenAmt) + ' กลับเข้ากระเป๋าใช้จ่ายแล้ว', 'warning');
+      };
+      document.getElementById('withdrawModal').classList.remove('hidden');
+    }
+
+    function openBudgetModal() {
+      document.getElementById('settingDailyBudget').value = state.dailyBudget;
+      document.getElementById('settingSkimPercent').value = state.skimPercent;
+      document.getElementById('budgetModal').classList.remove('hidden');
+    }
+
+    function saveSettings(e) {
+      e.preventDefault();
+      const budgetVal = parseFloat(document.getElementById('settingDailyBudget').value);
+      const skimVal = parseFloat(document.getElementById('settingSkimPercent').value);
+      state.dailyBudget = isNaN(budgetVal) ? 150 : budgetVal;
+      state.skimPercent = isNaN(skimVal) ? 15 : skimVal;
+      closeModal('budgetModal');
+      saveState();
+      renderAll();
+      showToast('อัปเดตการตั้งค่าวินัยการเงินแล้ว', 'success');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function formatRemainingTime(expiresAt) {
+      const diff = Math.max(0, expiresAt - Date.now());
+      const hrs = Math.floor(diff / 3600000);
+      const mins = Math.floor((diff % 3600000) / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+      return String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    function exportCSV() {
+      const rows = ['\uFEFFเวลา,รายละเอียดธุรกรรม,จำนวนเงิน/สถานะ'];
+      state.activityLog.forEach(function(item) {
+        rows.push('"' + item.time + '","' + item.text.replace(/"/g, '""') + '","' + item.badge + '"');
+      });
+      const csv = rows.join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'GoalLock_Report.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดรายงาน CSV เรียบร้อยแล้ว', 'success');
+    }
+
+    function renderAll() {
+      document.getElementById('spendableBalanceDisplay').textContent = formatBaht(state.spendableBalance);
+      document.getElementById('dailySpentDisplay').textContent = formatBaht(state.dailySpent);
+      document.getElementById('dailyBudgetDisplay').textContent = formatBaht(state.dailyBudget);
+      document.getElementById('autoSkimBadge').textContent = 'หักออมอัตโนมัติ ' + state.skimPercent + '%';
+      document.getElementById('incomeSkimPercentText').textContent = state.skimPercent + '%';
+
+      const budgetRatio = state.dailyBudget > 0 ? Math.min(100, (state.dailySpent / state.dailyBudget) * 100) : 0;
+      const bar = document.getElementById('dailyBudgetBar');
+      bar.style.width = budgetRatio + '%';
+      bar.className = 'h-full rounded-full transition-all duration-500 ' + (budgetRatio >= 90 ? 'bg-amber-500' : 'bg-sky-500');
+
+      const totalVault = state.goals.reduce(function(sum, g) { return sum + g.savedAmount; }, 0);
+      document.getElementById('totalVaultBalanceDisplay').textContent = state.hideVault ? '฿ ••••••' : formatBaht(totalVault);
+      document.getElementById('toggleVaultText').textContent = state.hideVault ? 'แสดงยอดเงิน' : 'ซ่อนยอดเงิน';
+      document.getElementById('eyeIcon').textContent = state.hideVault ? '🙈' : '👁️';
+
+      document.getElementById('savedFromImpulseDisplay').textContent = formatBaht(state.savedFromImpulse);
+      document.getElementById('totalDaysSavedDisplay').textContent = state.totalDaysSaved;
+
+      const activeGoal = state.goals.find(function(g) { return g.id === state.activeGoalId; }) || state.goals[0];
+      document.getElementById('activeGoalTitleBanner').textContent = activeGoal ? activeGoal.name : 'ยังไม่ได้ตั้งเป้าหมาย (กด "+ เพิ่มเป้าหมายใหม่")';
+
+      document.getElementById('coolingCartCount').textContent = state.coolingOffCart.length + ' รายการ';
+      const cartEl = document.getElementById('coolingCartList');
+      if (state.coolingOffCart.length === 0) {
+        cartEl.innerHTML =
+          '<div class="h-full min-h-[160px] flex flex-col items-center justify-center text-center p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">' +
+            '<span class="text-2xl mb-1">✨</span>' +
+            '<p class="text-xs font-medium text-slate-600">ไม่มีรายการค้างตัดสินใจ (0 รายการ)</p>' +
+            '<p class="text-[11px] text-slate-400 mt-0.5">เมื่อบันทึกรายจ่ายฟุ่มเฟือยเกินงบรายวัน รายการจะมาพักที่นี่</p>' +
+          '</div>';
+      } else {
+        cartEl.innerHTML = state.coolingOffCart.map(function(item) {
+          return (
+            '<div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2.5">' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<div>' +
+                  '<h4 class="font-semibold text-sm text-slate-900">' + item.name + '</h4>' +
+                  '<p class="text-xs text-amber-800 font-medium mt-0.5">ราคา ' + formatBaht(item.price) + '</p>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<span class="px-2 py-0.5 rounded bg-white border border-amber-200 text-[11px] font-mono font-semibold text-amber-700 countdown-timer" data-expires="' + item.expiresAt + '">' +
+                    formatRemainingTime(item.expiresAt) +
+                  '</span>' +
+                  '<button type="button" onclick="removeCoolingItem(\'' + item.id + '\')" class="text-slate-400 hover:text-rose-600 text-xs px-1 cursor-pointer" title="ลบรายการ">✕</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 gap-2">' +
+                '<button type="button" onclick="resistImpulse(\'' + item.id + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-sm cursor-pointer">' +
+                  'เปลี่ยนใจ (ออมเลย!)' +
+                '</button>' +
+                '<button type="button" onclick="proceedBuyImpulse(\'' + item.id + '\')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium transition cursor-pointer">' +
+                  'ยืนยันจะซื้อ' +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      const goalsEl = document.getElementById('goalsList');
+      if (state.goals.length === 0) {
+        goalsEl.innerHTML =
+          '<div class="min-h-[160px] flex flex-col items-center justify-center text-center p-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">' +
+            '<span class="text-3xl mb-2">🎯</span>' +
+            '<p class="text-sm font-semibold text-slate-700">ยังไม่มีเป้าหมายการออม</p>' +
+            '<p class="text-xs text-slate-400 mt-1 mb-3">กดปุ่ม "+ เพิ่มเป้าหมายใหม่" เพื่อสร้างตู้นิรภัยสำหรับของที่อยากได้</p>' +
+            '<button type="button" onclick="openNewGoalModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">+ สร้างเป้าหมายแรกของคุณ</button>' +
+          '</div>';
+      } else {
+        goalsEl.innerHTML = state.goals.map(function(g) {
+          const pct = Math.min(100, Math.round((g.savedAmount / g.targetAmount) * 100));
+          const isActive = g.id === state.activeGoalId;
+          const isDone = pct >= 100;
+          const daysLeft = isDone ? 0 : Math.ceil((g.targetAmount - g.savedAmount) / (g.dailySavingRate || 200));
+
+          return (
+            '<div class="p-4 rounded-xl border ' + (isActive ? 'border-emerald-400 bg-emerald-50/30' : 'border-slate-200 bg-white') + ' transition">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+                '<div class="flex items-center gap-2.5">' +
+                  '<span class="text-2xl">' + g.icon + '</span>' +
+                  '<div>' +
+                    '<div class="flex items-center gap-2">' +
+                      '<h4 class="font-bold text-slate-900 text-sm sm:text-base">' + g.name + '</h4>' +
+                      (isActive ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">เป้าหมายหลัก</span>' : '') +
+                    '</div>' +
+                    '<p class="text-xs text-slate-500">' +
+                      (isDone ? '🎉 เก็บเงินครบ 100% พร้อมซื้อแล้ว!' : 'อีกประมาณ ' + daysLeft + ' วันจะถึงเป้าหมาย') +
+                    '</p>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="text-right flex items-center gap-3">' +
+                  '<div>' +
+                    '<p class="text-sm font-bold text-slate-900">' +
+                      (state.hideVault ? '฿••••' : formatBaht(g.savedAmount)) + ' <span class="text-xs font-normal text-slate-400">/ ' + formatBaht(g.targetAmount) + '</span>' +
+                    '</p>' +
+                    '<span class="text-xs font-bold ' + (isDone ? 'text-emerald-600' : 'text-indigo-600') + '">' + pct + '%</span>' +
+                  '</div>' +
+                  '<button type="button" onclick="deleteGoal(\'' + g.id + '\')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition cursor-pointer" title="ลบเป้าหมายนี้">✕</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-3">' +
+                '<div class="h-full ' + (isDone ? 'bg-emerald-500' : 'bg-gradient-to-r from-indigo-500 to-emerald-500') + ' rounded-full transition-all duration-500" style="width: ' + pct + '%"></div>' +
+              '</div>' +
+              '<div class="flex items-center justify-between gap-2">' +
+                (!isActive ? '<button type="button" onclick="setActiveGoal(\'' + g.id + '\')" class="text-xs text-slate-600 hover:text-emerald-700 font-medium underline cursor-pointer">ตั้งเป็นเป้าหมายรับเงินหักออม</button>' : '<span class="text-[11px] text-emerald-700">✓ รับเงินหักออมอัตโนมัติ</span>') +
+                '<button type="button" onclick="triggerWithdrawCheck(\'' + g.id + '\')" class="px-3 py-1 rounded-lg text-xs font-medium ' + (isDone ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600') + ' transition cursor-pointer">' +
+                  (isDone ? '🔓 ปลดล็อกไปซื้อของ!' : '🔒 ถอนเงินก่อนกำหนด') +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      const logEl = document.getElementById('activityLogList');
+      if (state.activityLog.length === 0) {
+        logEl.innerHTML =
+          '<div class="min-h-[140px] flex flex-col items-center justify-center text-center p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">' +
+            '<p class="text-xs text-slate-400">ยังไม่มีประวัติธุรกรรม</p>' +
+          '</div>';
+      } else {
+        logEl.innerHTML = state.activityLog.map(function(item) {
+          const styles = {
+            save: 'bg-emerald-100 text-emerald-800',
+            shield: 'bg-indigo-100 text-indigo-800',
+            warn: 'bg-amber-100 text-amber-800',
+            spend: 'bg-slate-100 text-slate-700'
+          };
+          const badgeStyle = styles[item.type] || 'bg-slate-100 text-slate-700';
+
+          return (
+            '<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/80 border border-slate-100 text-xs">' +
+              '<div class="space-y-0.5 flex-1">' +
+                '<p class="text-slate-800 font-medium">' + item.text + '</p>' +
+                '<span class="text-[10px] text-slate-400">' + item.time + '</span>' +
+              '</div>' +
+              '<div class="flex items-center gap-2">' +
+                '<span class="px-2.5 py-1 rounded-lg font-semibold whitespace-nowrap ' + badgeStyle + '">' + item.badge + '</span>' +
+                '<button type="button" onclick="deleteActivityLog(\'' + item.id + '\')" class="text-slate-300 hover:text-rose-500 px-1 cursor-pointer" title="ลบรายการนี้">✕</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      updateChart(totalVault);
+    }
+
+    function updateChart(totalVault) {
+      if (typeof Chart === 'undefined') return;
+      const ctx = document.getElementById('financeChart');
+      const placeholder = document.getElementById('emptyChartPlaceholder');
+      if (!ctx) return;
+
+      const hasData = (state.spendableBalance + totalVault + state.savedFromImpulse) > 0;
+      if (placeholder) {
+        placeholder.style.display = hasData ? 'none' : 'flex';
+      }
+
+      const dataValues = [state.spendableBalance, totalVault, state.savedFromImpulse];
+      if (financeChart) {
+        financeChart.data.datasets[0].data = dataValues;
+        financeChart.update();
+        return;
+      }
+
+      financeChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['เงินพร้อมใช้จ่าย', 'เงินออมในตู้นิรภัย', 'รอดจากมือลั่นสะสม'],
+          datasets: [{
+            data: dataValues,
+            backgroundColor: ['#0ea5e9', '#10b981', '#f59e0b'],
+            borderWidth: 0,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                font: { family: 'Prompt', size: 11 },
+                padding: 14,
+                usePointStyle: true
+              }
+            }
+          }
+        }
+      });
+    }
+
+    setInterval(function() {
+      document.querySelectorAll('.countdown-timer').forEach(function(el) {
+        const exp = parseInt(el.getAttribute('data-expires'), 10);
+        if (exp) el.textContent = formatRemainingTime(exp);
+      });
+    }, 1000);
+
+    renderAll();
+  </script>
+</body>
+</html>
